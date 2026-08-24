@@ -5,7 +5,7 @@ namespace PS2RDCHTManager;
 partial class MainForm
 {
     private System.ComponentModel.IContainer components = null;
-    private Button btnOpenIso, btnOpenElf, btnCopy, btnAddCheat, btnRemoveCheat, btnMoveUp, btnMoveDown, btnImportPnach, btnLoadCht, btnSaveCht;
+    private Button btnOpenIso, btnOpenElf, btnEsrTools, btnCopy, btnAddCheat, btnRemoveCheat, btnMoveUp, btnMoveDown, btnImportPnach, btnLoadCht, btnSaveCht;
     private TextBox txtSourcePath, txtSerial, txtCrc, txtSelected, txtSource, txtCheatName, txtDescription, txtCodes;
     private ListView listCandidates, lvValidation;
     private ColumnHeader colFunction, colAddress, colData, colValLine, colValState, colValCode, colValInfo;
@@ -13,6 +13,10 @@ partial class MainForm
     private Label lblStatus, lblSourcePath, lblSerial, lblCrc, lblCandidates, lblSelected, lblSource, lblCheats, lblCheatName, lblDescription, lblCodes, lblValidation;
     private GroupBox grpMaster, grpCheats;
     private SplitContainer splitCheats;
+    private TabControl tabCheatDetails;
+    private TabPage tabEditCheat, tabRawInspector;
+    private Label lblInspectorTitle, lblInspectorHint;
+    private TextBox txtRawInspector;
 
     protected override void Dispose(bool disposing) { if (disposing && components != null) components.Dispose(); base.Dispose(disposing); }
 
@@ -20,6 +24,7 @@ partial class MainForm
     {
         btnOpenIso = new Button();
         btnOpenElf = new Button();
+        btnEsrTools = new Button();
         btnCopy = new Button();
         btnAddCheat = new Button();
         btnRemoveCheat = new Button();
@@ -61,12 +66,21 @@ partial class MainForm
         grpMaster = new GroupBox();
         grpCheats = new GroupBox();
         splitCheats = new SplitContainer();
+        tabCheatDetails = new TabControl();
+        tabEditCheat = new TabPage();
+        tabRawInspector = new TabPage();
+        txtRawInspector = new TextBox();
+        lblInspectorHint = new Label();
+        lblInspectorTitle = new Label();
         grpMaster.SuspendLayout();
         grpCheats.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitCheats).BeginInit();
         splitCheats.Panel1.SuspendLayout();
         splitCheats.Panel2.SuspendLayout();
         splitCheats.SuspendLayout();
+        tabCheatDetails.SuspendLayout();
+        tabEditCheat.SuspendLayout();
+        tabRawInspector.SuspendLayout();
         SuspendLayout();
         // 
         // btnOpenIso
@@ -88,6 +102,17 @@ partial class MainForm
         btnOpenElf.TabIndex = 3;
         btnOpenElf.Text = "Open ELF...";
         btnOpenElf.Click += btnOpenElf_Click;
+        // 
+        // btnEsrTools
+        // 
+        btnEsrTools.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnEsrTools.Location = new Point(1227, 49);
+        btnEsrTools.Name = "btnEsrTools";
+        btnEsrTools.Size = new Size(111, 27);
+        btnEsrTools.TabIndex = 8;
+        btnEsrTools.Text = "ESR Tools...";
+        btnEsrTools.Click += btnEsrTools_Click;
+        // 
         // 
         // btnCopy
         // 
@@ -150,7 +175,6 @@ partial class MainForm
         btnImportPnach.TabIndex = 8;
         btnImportPnach.Text = "Import PNACH...";
         btnImportPnach.Click += btnImportPnach_Click;
-        // 
         // 
         // btnLoadCht
         // 
@@ -220,7 +244,7 @@ partial class MainForm
         txtCheatName.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         txtCheatName.Location = new Point(91, 6);
         txtCheatName.Name = "txtCheatName";
-        txtCheatName.Size = new Size(469, 23);
+        txtCheatName.Size = new Size(446, 23);
         txtCheatName.TabIndex = 1;
         txtCheatName.TextChanged += txtCheatName_TextChanged;
         // 
@@ -231,7 +255,7 @@ partial class MainForm
         txtDescription.Multiline = true;
         txtDescription.Name = "txtDescription";
         txtDescription.ScrollBars = ScrollBars.Vertical;
-        txtDescription.Size = new Size(548, 48);
+        txtDescription.Size = new Size(525, 48);
         txtDescription.TabIndex = 3;
         txtDescription.TextChanged += txtDescription_TextChanged;
         // 
@@ -243,7 +267,7 @@ partial class MainForm
         txtCodes.Multiline = true;
         txtCodes.Name = "txtCodes";
         txtCodes.ScrollBars = ScrollBars.Both;
-        txtCodes.Size = new Size(548, 70);
+        txtCodes.Size = new Size(525, 70);
         txtCodes.TabIndex = 5;
         txtCodes.WordWrap = false;
         txtCodes.TextChanged += txtCodes_TextChanged;
@@ -286,10 +310,11 @@ partial class MainForm
         lvValidation.GridLines = true;
         lvValidation.Location = new Point(12, 236);
         lvValidation.Name = "lvValidation";
-        lvValidation.Size = new Size(548, 334);
+        lvValidation.Size = new Size(525, 284);
         lvValidation.TabIndex = 7;
         lvValidation.UseCompatibleStateImageBehavior = false;
         lvValidation.View = View.Details;
+        lvValidation.SelectedIndexChanged += lvValidation_SelectedIndexChanged;
         // 
         // colValLine
         // 
@@ -318,7 +343,7 @@ partial class MainForm
         lstCheats.ItemHeight = 36;
         lstCheats.Location = new Point(8, 130);
         lstCheats.Name = "lstCheats";
-        lstCheats.Size = new Size(1215, 656);
+        lstCheats.Size = new Size(1081, 436);
         lstCheats.TabIndex = 1;
         lstCheats.DrawItem += lstCheats_DrawItem;
         lstCheats.SelectedIndexChanged += lstCheats_SelectedIndexChanged;
@@ -430,7 +455,7 @@ partial class MainForm
         lblValidation.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         lblValidation.Location = new Point(12, 212);
         lblValidation.Name = "lblValidation";
-        lblValidation.Size = new Size(1273, 22);
+        lblValidation.Size = new Size(525, 22);
         lblValidation.TabIndex = 6;
         lblValidation.Text = "No cheat selected.";
         // 
@@ -479,17 +504,85 @@ partial class MainForm
         // 
         // splitCheats.Panel2
         // 
-        splitCheats.Panel2.Controls.Add(lblCheatName);
-        splitCheats.Panel2.Controls.Add(txtCheatName);
-        splitCheats.Panel2.Controls.Add(lblDescription);
-        splitCheats.Panel2.Controls.Add(txtDescription);
-        splitCheats.Panel2.Controls.Add(lblCodes);
-        splitCheats.Panel2.Controls.Add(txtCodes);
-        splitCheats.Panel2.Controls.Add(lblValidation);
-        splitCheats.Panel2.Controls.Add(lvValidation);
+        splitCheats.Panel2.Controls.Add(tabCheatDetails);
         splitCheats.Size = new Size(1659, 573);
         splitCheats.SplitterDistance = 1092;
         splitCheats.TabIndex = 0;
+        // 
+        // tabCheatDetails
+        // 
+        tabCheatDetails.Controls.Add(tabEditCheat);
+        tabCheatDetails.Controls.Add(tabRawInspector);
+        tabCheatDetails.Dock = DockStyle.Fill;
+        tabCheatDetails.Location = new Point(0, 0);
+        tabCheatDetails.Name = "tabCheatDetails";
+        tabCheatDetails.SelectedIndex = 0;
+        tabCheatDetails.Size = new Size(563, 573);
+        tabCheatDetails.TabIndex = 0;
+        // 
+        // tabEditCheat
+        // 
+        tabEditCheat.Controls.Add(lblCheatName);
+        tabEditCheat.Controls.Add(txtCheatName);
+        tabEditCheat.Controls.Add(lblDescription);
+        tabEditCheat.Controls.Add(txtDescription);
+        tabEditCheat.Controls.Add(lblCodes);
+        tabEditCheat.Controls.Add(txtCodes);
+        tabEditCheat.Controls.Add(lblValidation);
+        tabEditCheat.Controls.Add(lvValidation);
+        tabEditCheat.Location = new Point(4, 24);
+        tabEditCheat.Name = "tabEditCheat";
+        tabEditCheat.Padding = new Padding(3);
+        tabEditCheat.Size = new Size(555, 545);
+        tabEditCheat.TabIndex = 0;
+        tabEditCheat.Text = "Edit Cheat";
+        tabEditCheat.UseVisualStyleBackColor = true;
+        // 
+        // tabRawInspector
+        // 
+        tabRawInspector.Controls.Add(txtRawInspector);
+        tabRawInspector.Controls.Add(lblInspectorHint);
+        tabRawInspector.Controls.Add(lblInspectorTitle);
+        tabRawInspector.Location = new Point(4, 24);
+        tabRawInspector.Name = "tabRawInspector";
+        tabRawInspector.Padding = new Padding(3);
+        tabRawInspector.Size = new Size(555, 545);
+        tabRawInspector.TabIndex = 1;
+        tabRawInspector.Text = "RAW Inspector";
+        tabRawInspector.UseVisualStyleBackColor = true;
+        // 
+        // txtRawInspector
+        // 
+        txtRawInspector.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        txtRawInspector.Font = new Font("Consolas", 10F);
+        txtRawInspector.Location = new Point(12, 82);
+        txtRawInspector.Multiline = true;
+        txtRawInspector.Name = "txtRawInspector";
+        txtRawInspector.ReadOnly = true;
+        txtRawInspector.ScrollBars = ScrollBars.Both;
+        txtRawInspector.Size = new Size(525, 445);
+        txtRawInspector.TabIndex = 2;
+        txtRawInspector.Text = "Select a RAW code line in the Validation list on the Edit Cheat tab.";
+        txtRawInspector.WordWrap = false;
+        // 
+        // lblInspectorHint
+        // 
+        lblInspectorHint.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        lblInspectorHint.Location = new Point(12, 39);
+        lblInspectorHint.Name = "lblInspectorHint";
+        lblInspectorHint.Size = new Size(525, 38);
+        lblInspectorHint.TabIndex = 1;
+        lblInspectorHint.Text = "Select a code line in the Validation list on the Edit Cheat tab. The inspector updates automatically.";
+        // 
+        // lblInspectorTitle
+        // 
+        lblInspectorTitle.AutoSize = true;
+        lblInspectorTitle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+        lblInspectorTitle.Location = new Point(12, 12);
+        lblInspectorTitle.Name = "lblInspectorTitle";
+        lblInspectorTitle.Size = new Size(147, 19);
+        lblInspectorTitle.TabIndex = 0;
+        lblInspectorTitle.Text = "RAW Code Inspector";
         // 
         // MainForm
         // 
@@ -504,6 +597,7 @@ partial class MainForm
         Controls.Add(txtSerial);
         Controls.Add(lblCrc);
         Controls.Add(txtCrc);
+        Controls.Add(btnEsrTools);
         Controls.Add(btnImportPnach);
         Controls.Add(btnLoadCht);
         Controls.Add(btnSaveCht);
@@ -520,9 +614,13 @@ partial class MainForm
         splitCheats.Panel1.ResumeLayout(false);
         splitCheats.Panel1.PerformLayout();
         splitCheats.Panel2.ResumeLayout(false);
-        splitCheats.Panel2.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)splitCheats).EndInit();
         splitCheats.ResumeLayout(false);
+        tabCheatDetails.ResumeLayout(false);
+        tabEditCheat.ResumeLayout(false);
+        tabEditCheat.PerformLayout();
+        tabRawInspector.ResumeLayout(false);
+        tabRawInspector.PerformLayout();
         ResumeLayout(false);
         PerformLayout();
     }

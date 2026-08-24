@@ -17,6 +17,17 @@ PS2RD CHT Manager is a Windows application for creating, editing and managing `.
 - Detection/filtering of unsupported or potentially encrypted codes
 - Save PS2RD-compatible `.cht` files
 - Move cheats Up/Down while keeping Game ID and Mastercode fixed at the top
+- ESR patching for PlayStation 2 ISO images
+- Detect whether an ISO is already ESR-patched before patching
+- Patch compatible DVD-based PS2 ISO images for use with ESR
+
+## ESR Patching
+
+PS2RD CHT Manager also includes built-in **ESR patching** for PlayStation 2 ISO images.
+
+This allows a compatible DVD-based PS2 ISO to be patched for use with **ESR** on a real PlayStation 2. The program checks the ISO before patching so an image that is already ESR-patched is not patched again.
+
+ESR patching is separate from the PS2RD cheat-file functionality and is included as a convenient tool for preparing compatible PS2 DVD images for ESR.
 
 ## Requirements
 

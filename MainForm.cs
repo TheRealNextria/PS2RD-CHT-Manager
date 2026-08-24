@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text;
 
 namespace PS2RDCHTManager;
@@ -12,7 +13,7 @@ public partial class MainForm : Form
 
     public MainForm()
     {
-		InitializeComponent();
+	InitializeComponent();
 		try
     {
 		this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -23,8 +24,7 @@ public partial class MainForm : Form
     }
 
 		this.ShowIcon = true;
-		this.ShowInTaskbar = true;
-	
+		this.ShowInTaskbar = true;					
         _cheatSource.DataSource = new BindingList<CheatEntry>();
         lstCheats.DisplayMember = nameof(CheatEntry.Name);
         lstCheats.DataSource = _cheatSource;
@@ -41,6 +41,12 @@ public partial class MainForm : Form
     }
 
     private BindingList<CheatEntry> Cheats => (BindingList<CheatEntry>)_cheatSource.DataSource!;
+
+    private void btnEsrTools_Click(object sender, EventArgs e)
+    {
+        using var form = new EsrToolsForm();
+        form.ShowDialog(this);
+    }
 
     private void btnOpenElf_Click(object sender, EventArgs e)
     {
@@ -571,6 +577,421 @@ public partial class MainForm : Form
         lblValidation.Text = bad == 0
             ? (good == 0 ? "Enter one or more RAW codes." : $"✓ {good} valid RAW code line(s).")
             : $"⚠ {bad} invalid line(s), {good} valid line(s).";
+
+        if (lvValidation.Items.Count > 0 && lvValidation.SelectedItems.Count == 0)
+        {
+            lvValidation.Items[0].Selected = true;
+            lvValidation.Items[0].Focused = true;
+        }
+
+        UpdateRawInspector();
+    }
+
+    private void lvValidation_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        UpdateRawInspector();
+    }
+
+    private void UpdateRawInspector()
+    {
+        if (lvValidation.SelectedItems.Count != 1)
+        {
+            txtRawInspector.Text =
+                "Select a RAW code line in the Validation list on the Edit Cheat tab.";
+            return;
+        }
+
+        ListViewItem item = lvValidation.SelectedItems[0];
+
+        string state = item.SubItems.Count > 1 ? item.SubItems[1].Text : string.Empty;
+        string code = item.SubItems.Count > 2 ? item.SubItems[2].Text.Trim() : string.Empty;
+        string validationMessage = item.SubItems.Count > 3 ? item.SubItems[3].Text : string.Empty;
+
+        string[] parts = code.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length != 2 ||
+            parts[0].Length != 8 ||
+            parts[1].Length != 8 ||
+            !uint.TryParse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint left) ||
+            !uint.TryParse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint right))
+        {
+            txtRawInspector.Text =
+                $"Code       : {code}\r\n" +
+                $"PS2RD      : {state}\r\n" +
+                $"Validation : {validationMessage}\r\n\r\n" +
+                "This line is not a standard 8+8 hexadecimal RAW code pair.";
+            return;
+        }
+
+        int type = (int)(left >> 28);
+        string typeHex = type.ToString("X1");
+        bool isValid = state.Equals("OK", StringComparison.OrdinalIgnoreCase);
+
+        string typeName;
+        uint address;
+        ulong value;
+        string valueHex;
+        string alignmentText;
+        string effectText;
+
+        switch (type)
+        {
+            case 0:
+                typeName = "0 - 8-bit constant write";
+                address = left & 0x01FFFFFFu;
+                value = right & 0xFFu;
+                valueHex = $"0x{value:X2}";
+                alignmentText = "OK (byte write)";
+                effectText = $"Repeatedly writes {value} (0x{value:X2}) to 0x{address:X8}.";
+                break;
+
+            case 1:
+                typeName = "1 - 16-bit constant write";
+                address = left & 0x01FFFFFFu;
+                value = right & 0xFFFFu;
+                valueHex = $"0x{value:X4}";
+                alignmentText = (address & 1u) == 0
+                    ? "OK (2-byte aligned)"
+                    : "ERROR (address is not 2-byte aligned)";
+                effectText = $"Repeatedly writes {value} (0x{value:X4}) to 0x{address:X8}.";
+                break;
+
+            case 2:
+                typeName = "2 - 32-bit constant write";
+                address = left & 0x01FFFFFFu;
+                value = right;
+                valueHex = $"0x{value:X8}";
+                alignmentText = (address & 3u) == 0
+                    ? "OK (4-byte aligned)"
+                    : "ERROR (address is not 4-byte aligned)";
+                effectText = $"Repeatedly writes {value} (0x{value:X8}) to 0x{address:X8}.";
+                break;
+
+            default:
+                typeName = $"{typeHex} - PS2RD code type";
+                address = left & 0x0FFFFFFFu;
+                value = right;
+                valueHex = $"0x{value:X8}";
+                alignmentText = "Depends on code type";
+                effectText =
+                    "Complex or multi-line PS2RD code type. Detailed decoding for this type " +
+                    "will be added in a later RAW Inspector version.";
+                break;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"RAW code    : {parts[0].ToUpperInvariant()} {parts[1].ToUpperInvariant()}");
+        sb.AppendLine($"Type        : {typeName}");
+        sb.AppendLine($"Address     : 0x{address:X8}");
+        sb.AppendLine($"Value       : {valueHex}");
+        sb.AppendLine($"Decimal     : {value}");
+        sb.AppendLine($"Alignment   : {alignmentText}");
+        sb.AppendLine($"PS2RD       : {(isValid ? "Valid" : "Invalid")}");
+        sb.AppendLine($"Validation  : {validationMessage}");
+        sb.AppendLine();
+        sb.AppendLine("Effect:");
+        sb.AppendLine(effectText);
+
+        if (type == 2)
+        {
+            string? mips = DecodeMips(right, address);
+            if (!string.IsNullOrWhiteSpace(mips))
+            {
+                sb.AppendLine();
+                sb.AppendLine("Possible MIPS instruction:");
+                sb.AppendLine(mips);
+
+                string? blockAnalysis = AnalyzeNearbyMipsConstant(item.Index);
+                if (!string.IsNullOrWhiteSpace(blockAnalysis))
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("Block analysis:");
+                    sb.AppendLine(blockAnalysis);
+                }
+            }
+        }
+
+        txtRawInspector.Text = sb.ToString().TrimEnd();
+    }
+
+    private static string? DecodeMips(uint instruction, uint address)
+    {
+        uint opcode = instruction >> 26;
+        uint rs = (instruction >> 21) & 0x1Fu;
+        uint rt = (instruction >> 16) & 0x1Fu;
+        uint rd = (instruction >> 11) & 0x1Fu;
+        uint shamt = (instruction >> 6) & 0x1Fu;
+        uint funct = instruction & 0x3Fu;
+        ushort imm = (ushort)(instruction & 0xFFFFu);
+        short simm = unchecked((short)imm);
+
+        string Rs() => MipsRegisterName((int)rs);
+        string Rt() => MipsRegisterName((int)rt);
+        string Rd() => MipsRegisterName((int)rd);
+
+        switch (opcode)
+        {
+            case 0x00:
+                return funct switch
+                {
+                    0x00 => $"sll   {Rd()}, {Rt()}, {shamt}",
+                    0x02 => $"srl   {Rd()}, {Rt()}, {shamt}",
+                    0x03 => $"sra   {Rd()}, {Rt()}, {shamt}",
+                    0x08 => $"jr    {Rs()}",
+                    0x09 => $"jalr  {Rd()}, {Rs()}",
+                    0x20 => $"add   {Rd()}, {Rs()}, {Rt()}",
+                    0x21 => $"addu  {Rd()}, {Rs()}, {Rt()}",
+                    0x22 => $"sub   {Rd()}, {Rs()}, {Rt()}",
+                    0x23 => $"subu  {Rd()}, {Rs()}, {Rt()}",
+                    0x24 => $"and   {Rd()}, {Rs()}, {Rt()}",
+                    0x25 => $"or    {Rd()}, {Rs()}, {Rt()}",
+                    0x26 => $"xor   {Rd()}, {Rs()}, {Rt()}",
+                    0x27 => $"nor   {Rd()}, {Rs()}, {Rt()}",
+                    0x2A => $"slt   {Rd()}, {Rs()}, {Rt()}",
+                    0x2B => $"sltu  {Rd()}, {Rs()}, {Rt()}",
+                    _ => null
+                };
+
+            case 0x02:
+            {
+                uint target = ((address + 4) & 0xF0000000u) | ((instruction & 0x03FFFFFFu) << 2);
+                return $"j     0x{target:X8}";
+            }
+
+            case 0x03:
+            {
+                uint target = ((address + 4) & 0xF0000000u) | ((instruction & 0x03FFFFFFu) << 2);
+                return $"jal   0x{target:X8}";
+            }
+
+            case 0x04:
+            {
+                uint target = unchecked((uint)((int)address + 4 + (simm << 2)));
+                return $"beq   {Rs()}, {Rt()}, 0x{target:X8}";
+            }
+
+            case 0x05:
+            {
+                uint target = unchecked((uint)((int)address + 4 + (simm << 2)));
+                return $"bne   {Rs()}, {Rt()}, 0x{target:X8}";
+            }
+
+            case 0x08:
+                return $"addi  {Rt()}, {Rs()}, {simm}";
+
+            case 0x09:
+                return $"addiu {Rt()}, {Rs()}, {simm}";
+
+            case 0x0A:
+                return $"slti  {Rt()}, {Rs()}, {simm}";
+
+            case 0x0B:
+                return $"sltiu {Rt()}, {Rs()}, {simm}";
+
+            case 0x0C:
+                return $"andi  {Rt()}, {Rs()}, 0x{imm:X4}";
+
+            case 0x0D:
+                return $"ori   {Rt()}, {Rs()}, 0x{imm:X4}";
+
+            case 0x0E:
+                return $"xori  {Rt()}, {Rs()}, 0x{imm:X4}";
+
+            case 0x0F:
+                return $"lui   {Rt()}, 0x{imm:X4}";
+
+            case 0x20:
+                return $"lb    {Rt()}, {simm}({Rs()})";
+
+            case 0x21:
+                return $"lh    {Rt()}, {simm}({Rs()})";
+
+            case 0x23:
+                return $"lw    {Rt()}, {simm}({Rs()})";
+
+            case 0x24:
+                return $"lbu   {Rt()}, {simm}({Rs()})";
+
+            case 0x25:
+                return $"lhu   {Rt()}, {simm}({Rs()})";
+
+            case 0x28:
+                return $"sb    {Rt()}, {simm}({Rs()})";
+
+            case 0x29:
+                return $"sh    {Rt()}, {simm}({Rs()})";
+
+            case 0x2B:
+                return $"sw    {Rt()}, {simm}({Rs()})";
+
+            default:
+                return null;
+        }
+    }
+
+    private string? AnalyzeNearbyMipsConstant(int selectedValidationIndex)
+    {
+        if (selectedValidationIndex < 0 || lvValidation.Items.Count < 2)
+            return null;
+
+        for (int start = Math.Max(0, selectedValidationIndex - 2);
+             start <= Math.Min(selectedValidationIndex, lvValidation.Items.Count - 2);
+             start++)
+        {
+            if (!TryGetType2Instruction(lvValidation.Items[start], out uint addr1, out uint ins1) ||
+                !TryGetType2Instruction(lvValidation.Items[start + 1], out uint addr2, out uint ins2))
+                continue;
+
+            if (addr2 != addr1 + 4)
+                continue;
+
+            uint op1 = ins1 >> 26;
+            uint op2 = ins2 >> 26;
+
+            uint? combined = null;
+            int constantRegister = -1;
+            string construction = string.Empty;
+
+            if (op1 == 0x0F && op2 == 0x09)
+            {
+                uint rt1 = (ins1 >> 16) & 0x1Fu;
+                uint rs2 = (ins2 >> 21) & 0x1Fu;
+                uint rt2 = (ins2 >> 16) & 0x1Fu;
+
+                if (rt1 == rs2 && rt1 == rt2)
+                {
+                    uint upper = (ins1 & 0xFFFFu) << 16;
+                    short lowerSigned = unchecked((short)(ins2 & 0xFFFFu));
+                    combined = unchecked((uint)((int)upper + lowerSigned));
+                    constantRegister = (int)rt1;
+                    construction = "lui + addiu";
+                }
+            }
+
+            if (combined is null && op1 == 0x0F && op2 == 0x0D)
+            {
+                uint rt1 = (ins1 >> 16) & 0x1Fu;
+                uint rs2 = (ins2 >> 21) & 0x1Fu;
+                uint rt2 = (ins2 >> 16) & 0x1Fu;
+
+                if (rt1 == rs2 && rt1 == rt2)
+                {
+                    combined = ((ins1 & 0xFFFFu) << 16) | (ins2 & 0xFFFFu);
+                    constantRegister = (int)rt1;
+                    construction = "lui + ori";
+                }
+            }
+
+            if (combined is null || constantRegister < 0)
+                continue;
+
+            var sb = new StringBuilder();
+
+            sb.AppendLine($"Detected constant construction ({construction}):");
+            sb.AppendLine(
+                $"{MipsRegisterName(constantRegister)} = 0x{combined.Value:X8} " +
+                $"({combined.Value} decimal)");
+
+            int storeIndex = start + 2;
+
+            if (storeIndex < lvValidation.Items.Count &&
+                TryGetType2Instruction(lvValidation.Items[storeIndex], out uint addr3, out uint ins3) &&
+                addr3 == addr2 + 4)
+            {
+                uint op3 = ins3 >> 26;
+                int baseReg = (int)((ins3 >> 21) & 0x1Fu);
+                int valueReg = (int)((ins3 >> 16) & 0x1Fu);
+                short offset = unchecked((short)(ins3 & 0xFFFFu));
+
+                if (valueReg == constantRegister &&
+                    (op3 == 0x28 || op3 == 0x29 || op3 == 0x2B))
+                {
+                    string storeMnemonic = op3 switch
+                    {
+                        0x28 => "sb",
+                        0x29 => "sh",
+                        0x2B => "sw",
+                        _ => "store"
+                    };
+
+                    string sizeText = op3 switch
+                    {
+                        0x28 => "8-bit",
+                        0x29 => "16-bit",
+                        0x2B => "32-bit",
+                        _ => "memory"
+                    };
+
+                    string offsetText = offset < 0
+                        ? $"-0x{Math.Abs((int)offset):X}"
+                        : $"+0x{offset:X}";
+
+                    ulong storedValue = op3 switch
+                    {
+                        0x28 => combined.Value & 0xFFu,
+                        0x29 => combined.Value & 0xFFFFu,
+                        _ => combined.Value
+                    };
+
+                    sb.AppendLine();
+                    sb.AppendLine("Following store:");
+                    sb.AppendLine(
+                        $"{storeMnemonic} {MipsRegisterName(valueReg)}, " +
+                        $"{offset}({MipsRegisterName(baseReg)})");
+                    sb.AppendLine();
+                    sb.AppendLine("Effective operation:");
+                    sb.AppendLine(
+                        $"*({MipsRegisterName(baseReg)} {offsetText}) = " +
+                        $"0x{storedValue:X} ({storedValue} decimal) [{sizeText}]");
+                }
+            }
+
+            return sb.ToString().TrimEnd();
+        }
+
+        return null;
+    }
+
+    private static bool TryGetType2Instruction(ListViewItem item, out uint address, out uint instruction)
+    {
+        address = 0;
+        instruction = 0;
+
+        if (item.SubItems.Count < 3)
+            return false;
+
+        string code = item.SubItems[2].Text.Trim();
+        string[] parts = code.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length != 2 ||
+            parts[0].Length != 8 ||
+            parts[1].Length != 8 ||
+            !uint.TryParse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint left) ||
+            !uint.TryParse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out instruction))
+            return false;
+
+        if ((left >> 28) != 2u)
+            return false;
+
+        address = left & 0x01FFFFFFu;
+        return true;
+    }
+
+    private static string MipsRegisterName(int index)
+    {
+        string[] names =
+        {
+            "zero", "at", "v0", "v1",
+            "a0", "a1", "a2", "a3",
+            "t0", "t1", "t2", "t3",
+            "t4", "t5", "t6", "t7",
+            "s0", "s1", "s2", "s3",
+            "s4", "s5", "s6", "s7",
+            "t8", "t9", "k0", "k1",
+            "gp", "sp", "fp", "ra"
+        };
+
+        return index >= 0 && index < names.Length ? names[index] : $"r{index}";
     }
 
     private static string NormalizeCodesForDuplicateCheck(string codes)
