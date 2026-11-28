@@ -68,8 +68,8 @@ public partial class MainForm : Form
     {
         using var dialog = new OpenFileDialog
         {
-            Title = "Open PlayStation 2 ISO",
-            Filter = "PlayStation 2 ISO (*.iso)|*.iso|All files (*.*)|*.*",
+            Title = "Open PlayStation 2 ISO / ZSO",
+            Filter = "PlayStation 2 images (*.iso;*.zso)|*.iso;*.zso|PlayStation 2 ISO (*.iso)|*.iso|Compressed ZSO (*.zso)|*.zso|All files (*.*)|*.*",
             CheckFileExists = true
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;

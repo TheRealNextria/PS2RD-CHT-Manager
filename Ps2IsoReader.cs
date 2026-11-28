@@ -14,7 +14,7 @@ public static class Ps2IsoReader
 
     public static Ps2IsoInfo Read(string isoPath)
     {
-        using var fs = new FileStream(isoPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using Stream fs = OpenImage(isoPath);
         if (fs.Length < 17L * SectorSize)
             throw new InvalidDataException("The file is too small to be a valid ISO9660 image.");
 
@@ -56,7 +56,13 @@ public static class Ps2IsoReader
         return new Ps2IsoInfo(serial, elfPath, elfData, systemCnf);
     }
 
-    private static IsoEntry? FindByPath(FileStream fs, IsoEntry root, string path)
+    /// <summary>Opens a plain ISO or a compressed ZSO image as a readable, seekable stream.</summary>
+    public static Stream OpenImage(string path) =>
+        ZsoStream.IsZsoFile(path)
+            ? new ZsoStream(path)
+            : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    private static IsoEntry? FindByPath(Stream fs, IsoEntry root, string path)
     {
         string[] parts = path.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
         IsoEntry current = root;
@@ -71,7 +77,7 @@ public static class Ps2IsoReader
         return current;
     }
 
-    private static IsoEntry? FindEntryRecursive(FileStream fs, uint extent, uint size, string target, int maxDepth)
+    private static IsoEntry? FindEntryRecursive(Stream fs, uint extent, uint size, string target, int maxDepth)
     {
         foreach (var entry in ReadDirectory(fs, extent, size))
         {
@@ -87,7 +93,7 @@ public static class Ps2IsoReader
         return null;
     }
 
-    private static List<IsoEntry> ReadDirectory(FileStream fs, uint extent, uint size)
+    private static List<IsoEntry> ReadDirectory(Stream fs, uint extent, uint size)
     {
         if (size > int.MaxValue) throw new InvalidDataException("ISO directory is too large.");
         byte[] data = ReadExact(fs, (long)extent * SectorSize, checked((int)size));
@@ -153,7 +159,7 @@ public static class Ps2IsoReader
         return Encoding.ASCII.GetString(data, 0, end);
     }
 
-    private static byte[] ReadExact(FileStream fs, long offset, int count)
+    private static byte[] ReadExact(Stream fs, long offset, int count)
     {
         if (offset < 0 || count < 0 || offset + count > fs.Length)
             throw new InvalidDataException("ISO contains an invalid extent or file size.");

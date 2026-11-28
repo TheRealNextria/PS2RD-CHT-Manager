@@ -4,7 +4,7 @@ PS2RD CHT Manager is a Windows application for creating, editing and managing `.
 
 ## Features
 
-- Open PS2 ISO and ELF files
+- Open PS2 ISO, compressed ZSO and ELF files
 - Detect Game ID and mastercode
 - Open and edit existing `.cht` files
 - Add, edit, delete and reorder cheats
