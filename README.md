@@ -21,6 +21,18 @@ PS2RD CHT Manager is a Windows application for creating, editing and managing `.
 - Detect whether an ISO is already ESR-patched before patching
 - Patch compatible DVD-based PS2 ISO images for use with ESR
 
+## Supported Game Images
+
+| Format | Extension | Read Game ID / mastercode | ESR patching |
+|--------|-----------|---------------------------|--------------|
+| ISO9660 image | `.iso` | Yes | Yes |
+| Compressed ZSO (ZISO) | `.zso` | Yes | No |
+| PS2 executable | ELF (e.g. `SLUS_203.12`) | Yes | — |
+
+**ZSO** is the LZ4-compressed image format supported by Open PS2 Loader. PS2RD CHT Manager reads ZSO files directly: only the parts needed (`SYSTEM.CNF` and the boot ELF) are decompressed in memory, so opening a ZSO takes about as long as opening an ISO and no temporary files are written. The file type is detected from its signature, so the extension does not matter.
+
+ESR patching modifies the image in place and is therefore only available for uncompressed ISO files. To ESR-patch a ZSO game, patch the original ISO first and then compress it to ZSO.
+
 ## ESR Patching
 
 PS2RD CHT Manager also includes built-in **ESR patching** for PlayStation 2 ISO images.
@@ -53,6 +65,14 @@ PS2RD CHT Manager uses or is based on information and conversion logic from the 
 - **OmniConvert**  
   Reference for PS2 cheat-code formats and conversion between different cheat devices.  
   https://github.com/pyriell/omniconvert
+
+- **Open PS2 Loader**  
+  Reference for the ZSO (ZISO) compressed image format.  
+  https://github.com/ps2homebrew/Open-PS2-Loader
+
+- **LZ4**  
+  Block format specification used for the built-in ZSO decompressor.  
+  https://github.com/lz4/lz4
 
 ## Disclaimer
 
